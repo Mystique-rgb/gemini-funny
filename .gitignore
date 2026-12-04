@@ -1,0 +1,23 @@
+
+# caches / build
+.mh/
+.mh-*/
+.mh_*/
+.tmp/
+node_modules/
+.cache/
+out/
+dist/
+.git.bak/
+# rendered media
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.avi
+# OS
+Thumbs.db
+.DS_Store
+desktop.ini
+# third-party clones
+pixelfx/

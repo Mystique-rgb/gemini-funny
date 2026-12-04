@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《蜕变 · 第101次》3:4 竖屏封面</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 1200px;
+      height: 1600px;
+      overflow: hidden;
+      background: #050508;
+    }
+    canvas {
+      display: block;
+      width: 1200px;
+      height: 1600px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="cover" width="2400" height="3200"></canvas>
+  <script>
+    const W = 1200;
+    const H = 1600;
+    const DPR = 2;
+    const TAU = Math.PI * 2;
+    const SERIF = '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", Georgia, serif';
+
+    const canvas = document.getElementById('cover');
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    function clamp(v, lo = 0, hi = 1) { return v < lo ? lo : v > hi ? hi : v; }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0; a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function hexToRgb(hex) {
+      const n = parseInt(hex.replace('#', ''), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    function rgba(hex, a = 1) {
+      const [r, g, b] = hexToRgb(hex);
+      return `rgba(${r},${g},${b},${clamp(a).toFixed(3)})`;
+    }
+    function mixColor(a, b, t, alpha = 1) {
+      const [r1, g1, b1] = hexToRgb(a);
+      const [r2, g2, b2] = hexToRgb(b);
+      const k = clamp(t);
+      const r = Math.round(lerp(r1, r2, k));
+      const g = Math.round(lerp(g1, g2, k));
+      const bl = Math.round(lerp(b1, b2, k));
+      return alpha >= 1 ? `rgb(${r},${g},${bl})` : `rgba(${r},${g},${bl},${alpha.toFixed(3)})`;
+    }
+    function solveIK(x0, y0, tx, ty, l1, l2, bendDir = 1) {
+      const dx = tx - x0, dy = ty - y0;
+      const raw = Math.hypot(dx, dy) || 0.0001;
+      const dist = clamp(raw, Math.abs(l1 - l2) + 0.001, (l1 + l2) * 0.996);
+      const base = Math.atan2(dy, dx);
+      const cosA = clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1);
+      const ang = base + bendDir * Math.acos(cosA);
+      return {
+        jx: x0 + Math.cos(ang) * l1,
+        jy: y0 + Math.sin(ang) * l1,
+        ex: x0 + (dx / raw) * dist,
+        ey: y0 + (dy / raw) * dist,
+      };
+    }
+
+    const cx = W * 0.5;
+    const sunY = 935;
+    const cliffY = 1175;
+
+    // 1. Deep Obsidian-to-Molten-Dawn Sky Gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0.0, '#050508');
+    sky.addColorStop(0.26, '#0E0B10');
+    sky.addColorStop(0.50, '#2C170D');
+    sky.addColorStop(0.66, '#7C3B16');
+    sky.addColorStop(0.76, '#140E0D');
+    sky.addColorStop(1.0, '#040406');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. O96 Incandescent Golden Sunburst & Volumetric God-Rays
+    const sunG = ctx.createRadialGradient(cx, sunY, 15, cx, sunY, 640);
+    sunG.addColorStop(0, 'rgba(255, 250, 230, 0.92)');
+    sunG.addColorStop(0.18, 'rgba(255, 198, 102, 0.65)');
+    sunG.addColorStop(0.45, 'rgba(220, 96, 32, 0.28)');
+    sunG.addColorStop(0.78, 'rgba(110, 32, 16, 0.08)');
+    sunG.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sunG;
+    ctx.fillRect(0, 260, W, 1100);
+
+    // Textured O96 fire billows ring
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const rFire = mulberry32(9601);
+    for (let i = 0; i < 42; i++) {
+      const a = (i / 42) * TAU;
+      const rad = 185 + rFire() * 95;
+      const bx = cx + Math.cos(a) * rad;
+      const by = sunY + Math.sin(a) * rad * 0.85;
+      const br = 55 + rFire() * 75;
+      const fg = ctx.createRadialGradient(bx, by, 2, bx, by, br);
+      fg.addColorStop(0, rgba(i % 3 === 0 ? '#FFF7DC' : '#FF9F45', 0.24));
+      fg.addColorStop(0.55, rgba('#E85A1E', 0.11));
+      fg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, TAU);
+      ctx.fill();
+    }
+
+    // Fanning God-Rays
+    for (let i = 0; i < 14; i++) {
+      const a = -Math.PI + (i / 13) * Math.PI;
+      ctx.fillStyle = rgba('#FFE4A3', i % 2 === 0 ? 0.095 : 0.055);
+      ctx.beginPath();
+      ctx.moveTo(cx, sunY);
+      ctx.lineTo(cx + Math.cos(a - 0.042) * 1450, sunY + Math.sin(a - 0.042) * 1450);
+      ctx.lineTo(cx + Math.cos(a + 0.042) * 1450, sunY + Math.sin(a + 0.042) * 1450);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Subtle colossal atmospheric watermark "101" nested inside the middle dawn mist
+    ctx.save();
+    ctx.font = `900 350px ${SERIF}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255, 232, 175, 0.13)';
+    ctx.shadowColor = 'rgba(255, 165, 60, 0.25)';
+    ctx.shadowBlur = 40;
+    ctx.fillText('101', cx, 710);
+    ctx.restore();
+
+    // 3. Dark City Skyline Flanking Left & Right (open luminous center framing the hero!)
+    const rCity = mulberry32(304);
+    const buildings = [
+      { x: -10, bw: 95, bh: 320 }, { x: 80, bw: 85, bh: 230 }, { x: 160, bw: 110, bh: 380 },
+      { x: 265, bw: 95, bh: 265 }, { x: 355, bw: 88, bh: 175 },
+      { x: 755, bw: 88, bh: 185 }, { x: 840, bw: 100, bh: 280 }, { x: 935, bw: 112, bh: 370 },
+      { x: 1042, bw: 92, bh: 245 }, { x: 1125, bw: 95, bh: 315 },
+    ];
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
+      const by = cliffY + 25 - b.bh;
+      ctx.fillStyle = '#100E13';
+      ctx.fillRect(b.x, by, b.bw, b.bh + 40);
+      ctx.strokeStyle = 'rgba(255, 215, 140, 0.18)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(b.x + 0.5, by + 0.5, b.bw - 1, b.bh);
+
+      const cols = Math.max(2, Math.floor((b.bw - 18) / 18));
+      const rows = Math.max(4, Math.floor((b.bh - 26) / 22));
+      for (let rr = 0; rr < rows; rr++) {
+        for (let cc = 0; cc < cols; cc++) {
+          if (rCity() < 0.42) {
+            const wx = b.x + 11 + cc * ((b.bw - 22) / cols);
+            const wy = by + 16 + rr * ((b.bh - 30) / rows);
+            ctx.fillStyle = rgba('#FFE08A', 0.35 + rCity() * 0.55);
+            ctx.fillRect(wx, wy, 6.5, 8.5);
+          }
+        }
+      }
+    }
+
+    // 4. Snapped Metallic Chains & Shattered Crimson Plaques flying off on Left & Right
+    function drawBrokenChain(x0, y0, x1, y1, label, labelT, seed) {
+      const dist = Math.hypot(x1 - x0, y1 - y0);
+      const links = Math.max(8, Math.floor(dist / 22));
+      const pt = (u) => ({
+        x: lerp(x0, x1, u),
+        y: lerp(y0, y1, u) + Math.sin(u * Math.PI) * 26,
+      });
+      for (let i = 0; i < links; i++) {
+        const p0 = pt(i / links), p1 = pt((i + 1) / links);
+        const mx = (p0.x + p1.x) * 0.5, my = (p0.y + p1.y) * 0.5;
+        const ang = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(ang);
+        ctx.strokeStyle = i % 2 === 0 ? '#A5A9B2' : '#747882';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12.5, i % 2 === 0 ? 5.8 : 3.4, 0, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Upright Crimson Plaque
+      const p = pt(labelT), p2 = pt(Math.min(1, labelT + 0.05));
+      let ang = Math.atan2(p2.y - p.y, p2.x - p.x);
+      if (ang > Math.PI / 2) ang -= Math.PI;
+      if (ang < -Math.PI / 2) ang += Math.PI;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(ang);
+      ctx.font = `700 32px ${SERIF}`;
+      const tw = ctx.measureText(label).width;
+      const bw = tw + 44, bh = 52;
+      ctx.shadowColor = 'rgba(208, 32, 42, 0.72)';
+      ctx.shadowBlur = 22;
+      ctx.fillStyle = '#8E161A';
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 6);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 120, 120, 0.5)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#FFF5F0';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 0, 2);
+      ctx.restore();
+    }
+
+    drawBrokenChain(-40, 1185, 365, 995, '内耗', 0.48, 1);
+    drawBrokenChain(W + 40, 1180, 835, 990, '质疑', 0.48, 3);
+
+    // 5. Elevated Cracked Obsidian Cliff + Molten Gold Fissures
+    ctx.save();
+    ctx.fillStyle = '#09080C';
+    ctx.beginPath();
+    ctx.moveTo(-40, H + 40);
+    ctx.lineTo(-40, cliffY + 85);
+    ctx.lineTo(260, cliffY + 42);
+    ctx.lineTo(445, cliffY);
+    ctx.lineTo(755, cliffY);
+    ctx.lineTo(940, cliffY + 42);
+    ctx.lineTo(W + 40, cliffY + 85);
+    ctx.lineTo(W + 40, H + 40);
+    ctx.closePath();
+    ctx.fill();
+
+    // Warm golden rim along cliff crest
+    ctx.strokeStyle = 'rgba(255, 232, 168, 0.85)';
+    ctx.shadowColor = '#FFA834';
+    ctx.shadowBlur = 18;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-40, cliffY + 85);
+    ctx.lineTo(260, cliffY + 42);
+    ctx.lineTo(445, cliffY);
+    ctx.lineTo(755, cliffY);
+    ctx.lineTo(940, cliffY + 42);
+    ctx.lineTo(W + 40, cliffY + 85);
+    ctx.stroke();
+
+    // Glowing molten fissures radiating down from beneath hero's boots
+    const rCrk = mulberry32(5101);
+    for (let i = 0; i < 12; i++) {
+      const dir = i % 2 === 0 ? -1 : 1;
+      let px = cx + (rCrk() - 0.5) * 35;
+      let py = cliffY + 2;
+      ctx.strokeStyle = mixColor('#FF9A3C', '#FFF0B8', rCrk());
+      ctx.shadowColor = '#FF8A2B';
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = 2.4 + rCrk() * 1.8;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      for (let k = 0; k < 5; k++) {
+        px += dir * (35 + rCrk() * 68);
+        py += 24 + rCrk() * 44;
+        ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 6. Floating Obsidian Shards with Molten Edges (Anti-Gravity)
+    const rSh = mulberry32(601);
+    for (let i = 0; i < 24; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const sx = cx + side * (165 + rSh() * 410);
+      const sy = 565 + rSh() * 640;
+      const rad = 11 + rSh() * 24;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(rSh() * TAU);
+      ctx.fillStyle = '#14121A';
+      ctx.strokeStyle = rSh() > 0.35 ? '#FFB84D' : '#585263';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * TAU + rSh() * 0.3;
+        const rr = rad * (0.65 + rSh() * 0.45);
+        if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. HERO STICKMAN — Commanding 1.92x Heroic Stance with Natural Elbows & Flowing Crimson->Gold Scarf!
+    ctx.save();
+    ctx.translate(cx, cliffY);
+    const S = 1.92;
+    ctx.scale(S, S);
+
+    const hx = 0, hy = -90, lean = 0.04;
+    const shX = hx + Math.sin(lean) * 58;
+    const shY = hy - Math.cos(lean) * 58;
+    const headX = shX + 3, headY = shY - 27;
+
+    const bLeg = solveIK(hx, hy, -28, 0, 46, 46, -1);
+    const fLeg = solveIK(hx, hy, 26, 0, 46, 46, -1);
+    const bArm = solveIK(shX, shY, -36, -86, 34, 33, 1);
+    const fArm = solveIK(shX, shY, 34, -84, 34, 33, 1);
+
+    // Heroic fire aura
+    const hAura = ctx.createRadialGradient(shX, shY + 14, 10, shX, shY + 14, 155);
+    hAura.addColorStop(0, 'rgba(255, 248, 224, 0.55)');
+    hAura.addColorStop(0.35, 'rgba(255, 165, 65, 0.28)');
+    hAura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = hAura;
+    ctx.beginPath();
+    ctx.arc(shX, shY + 14, 155, 0, TAU);
+    ctx.fill();
+
+    // Flowing silk scarf (back tail + main ribbon transitioning crimson -> molten gold!)
+    function drawCoverScarf(phaseOff, widthBase, lenTotal, alpha) {
+      const segs = 18;
+      const pts = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const dx = -u * lenTotal;
+        const dy = Math.sin(u * 4.8 + phaseOff) * (10 + u * 24) - u * 26 + u * u * 16;
+        pts.push({ x: shX - 4 + dx, y: shY + 3 + dy, u });
+      }
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const sg = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[segs].x, pts[segs].y);
+      sg.addColorStop(0, '#D62828');
+      sg.addColorStop(0.45, '#FF9E2C');
+      sg.addColorStop(0.85, '#FFF0A6');
+      sg.addColorStop(1, 'rgba(255, 245, 200, 0.1)');
+      ctx.fillStyle = sg;
+      ctx.shadowColor = '#FFAE34';
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      for (let i = 0; i <= segs; i++) {
+        const w = widthBase * (1 - pts[i].u * 0.72);
+        if (i === 0) ctx.moveTo(pts[i].x, pts[i].y - w * 0.5);
+        else ctx.lineTo(pts[i].x, pts[i].y - w * 0.5);
+      }
+      for (let i = segs; i >= 0; i--) {
+        const w = widthBase * (1 - pts[i].u * 0.72);
+        ctx.lineTo(pts[i].x, pts[i].y + w * 0.5);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    drawCoverScarf(1.4, 9.5, 210, 0.72);
+
+    // Back limbs
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 6.8;
+    ctx.strokeStyle = '#9C9689';
+    ctx.shadowColor = '#FFE2A3';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy); ctx.lineTo(bLeg.jx, bLeg.jy); ctx.lineTo(bLeg.ex, bLeg.ey); ctx.lineTo(bLeg.ex + 12, bLeg.ey);
+    ctx.moveTo(shX, shY); ctx.lineTo(bArm.jx, bArm.jy); ctx.lineTo(bArm.ex, bArm.ey);
+    ctx.stroke();
+
+    // Front limbs + torso + specular inner core
+    const traceFront = () => {
+      ctx.beginPath();
+      ctx.moveTo(hx, hy); ctx.lineTo(shX, shY);
+      ctx.moveTo(hx, hy); ctx.lineTo(fLeg.jx, fLeg.jy); ctx.lineTo(fLeg.ex, fLeg.ey); ctx.lineTo(fLeg.ex + 12, fLeg.ey);
+      ctx.moveTo(shX, shY); ctx.lineTo(fArm.jx, fArm.jy); ctx.lineTo(fArm.ex, fArm.ey);
+    };
+    ctx.lineWidth = 7.6;
+    ctx.strokeStyle = '#FFFDF5';
+    ctx.shadowColor = '#FFE49E';
+    ctx.shadowBlur = 24;
+    traceFront();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    traceFront();
+    ctx.stroke();
+
+    // Head with radiant rim
+    ctx.shadowColor = '#FFE49E';
+    ctx.shadowBlur = 24;
+    const hg = ctx.createRadialGradient(headX + 5, headY - 5, 2, headX, headY, 17.5);
+    hg.addColorStop(0, '#FFFFFF');
+    hg.addColorStop(0.7, '#FFFDF5');
+    hg.addColorStop(1, '#DDD2BA');
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.arc(headX, headY, 17.5, 0, TAU);
+    ctx.fill();
+
+    // Determined golden eye slash
+    ctx.strokeStyle = '#FFFDF4';
+    ctx.shadowColor = '#FFD166';
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(headX + 4.5, headY - 2);
+    ctx.lineTo(headX + 14, headY - 3.6);
+    ctx.stroke();
+
+    // Blazing Chest Heart-Core + Star-Glint
+    const heartX = lerp(hx, shX, 0.68), heartY = lerp(hy, shY, 0.68);
+    const cg = ctx.createRadialGradient(heartX, heartY, 1, heartX, heartY, 34);
+    cg.addColorStop(0, '#FFFFFF');
+    cg.addColorStop(0.32, 'rgba(255, 224, 130, 0.85)');
+    cg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.arc(heartX, heartY, 34, 0, TAU);
+    ctx.fill();
+
+    // Front Scarf Collar & Main Flowing Tail
+    ctx.strokeStyle = '#E63946';
+    ctx.lineWidth = 10.5;
+    ctx.shadowColor = '#FF8A38';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.moveTo(shX - 7, shY + 1);
+    ctx.lineTo(shX + 7, shY + 3);
+    ctx.stroke();
+    drawCoverScarf(0, 12, 245, 0.98);
+    ctx.restore();
+
+    // 8. Sleek Cinema Anamorphic Horizontal Lens Flare slicing through Hero Heart-Core!
+    const flareY = cliffY - 129 * S;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const fg = ctx.createLinearGradient(0, flareY, W, flareY);
+    fg.addColorStop(0, 'rgba(0,0,0,0)');
+    fg.addColorStop(0.28, 'rgba(255, 210, 125, 0.16)');
+    fg.addColorStop(0.5, 'rgba(255, 252, 240, 0.62)');
+    fg.addColorStop(0.72, 'rgba(255, 210, 125, 0.16)');
+    fg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.ellipse(cx, flareY, W * 0.48, 9.5, 0, 0, TAU);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+    ctx.beginPath();
+    ctx.ellipse(cx, flareY, W * 0.30, 2.2, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    // 9. Rising Golden Embers + Foreground Cinema Bokeh
+    const rP = mulberry32(999);
+    for (let i = 0; i < 120; i++) {
+      const px = rP() * W, py = rP() * H;
+      const sz = 1.4 + rP() * 3.8;
+      ctx.fillStyle = rgba(i % 3 === 0 ? '#FFF6D6' : '#FFB84D', 0.28 + rP() * 0.65);
+      ctx.beginPath();
+      ctx.arc(px, py, sz, 0, TAU);
+      ctx.fill();
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 12; i++) {
+      const bx = rP() * W, by = 480 + rP() * 1050, br = 22 + rP() * 44;
+      const bg = ctx.createRadialGradient(bx, by, 2, bx, by, br);
+      bg.addColorStop(0, 'rgba(255, 224, 150, 0.16)');
+      bg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 10. Subtle Cinema Vignette
+    const vig = ctx.createRadialGradient(cx, H * 0.52, 260, cx, H * 0.5, 1080);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(0.72, 'rgba(0,0,0,0.22)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.68)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    // 11. MONUMENTAL COVER TYPOGRAPHY (Upper Safe Zone y=120..460 — ZERO collision with hero/sunburst!)
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Top micro-eyebrow with refined flanking golden rules
+    ctx.strokeStyle = 'rgba(255, 214, 130, 0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 320, 146); ctx.lineTo(cx - 210, 146);
+    ctx.moveTo(cx + 210, 146); ctx.lineTo(cx + 320, 146);
+    ctx.stroke();
+
+    ctx.font = `600 26px ${SERIF}`;
+    ctx.fillStyle = 'rgba(255, 224, 160, 0.85)';
+    ctx.fillText('高 燃 火 柴 人 哲 理 短 片', cx, 146);
+
+    // Main Headline: 「蜕变 · 第101次」 in sculpted ivory-to-gold gradient
+    const titleGrad = ctx.createLinearGradient(0, 210, 0, 355);
+    titleGrad.addColorStop(0, '#FFFFFF');
+    titleGrad.addColorStop(0.55, '#FFF1C8');
+    titleGrad.addColorStop(1, '#F5B84E');
+
+    ctx.font = `900 130px ${SERIF}`;
+    ctx.shadowColor = 'rgba(255, 148, 36, 0.55)';
+    ctx.shadowBlur = 32;
+    ctx.fillStyle = titleGrad;
+    ctx.fillText('蜕变 · 第101次', cx, 282);
+
+    // Punchy Hook Subtitle below main title
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+    ctx.shadowBlur = 18;
+    ctx.font = `700 44px ${SERIF}`;
+    const line1 = '世上没有什么，';
+    const line2 = '能把我打败';
+    const w1 = ctx.measureText(line1).width;
+    const w2 = ctx.measureText(line2).width;
+    const startX = cx - (w1 + w2) * 0.5;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#F5F2E8';
+    ctx.fillText(line1, startX, 408);
+
+    ctx.fillStyle = '#FFD77A';
+    ctx.shadowColor = 'rgba(255, 180, 56, 0.7)';
+    ctx.shadowBlur = 20;
+    ctx.fillText(line2, startX + w1, 408);
+
+    // Bottom poetic crest in lower abyss zone (cleanly below cliff & chains!)
+    ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,0,0,0.9)';
+    ctx.shadowBlur = 12;
+    ctx.font = `600 30px ${SERIF}`;
+    ctx.fillStyle = 'rgba(255, 230, 175, 0.82)';
+    ctx.fillText('破 茧  ·  涅 槃  ·  成 为 自 己 的 光', cx, 1510);
+    ctx.restore();
+  </script>
+</body>
+</html>

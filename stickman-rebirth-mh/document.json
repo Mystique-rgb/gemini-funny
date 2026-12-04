@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "projectType": "standard",
+  "revision": 0,
+  "settings": {
+    "width": 1920,
+    "height": 1080,
+    "duration": 62,
+    "fps": 30
+  },
+  "audio": [
+    {
+      "src": "assets/narration_bgm.mp3",
+      "start": 0,
+      "duration": 61.99,
+      "volume": 0
+    },
+    {
+      "src": "assets/sfx_cinematic.wav",
+      "start": 0,
+      "duration": 62,
+      "volume": -6,
+      "fadeOut": 0.35
+    }
+  ],
+  "title": "stickman-rebirth-mh"
+}

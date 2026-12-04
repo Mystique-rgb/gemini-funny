@@ -1,0 +1,25 @@
+{
+  "version": 3,
+  "projectType": "standard",
+  "runtimeVersion": 1,
+  "entry": "src/scene.js",
+  "width": 1920,
+  "height": 1080,
+  "duration": 62,
+  "fps": 30,
+  "audio": [
+    {
+      "src": "assets/narration_bgm.mp3",
+      "start": 0,
+      "duration": 61.99,
+      "volume": 0
+    },
+    {
+      "src": "assets/sfx_cinematic.wav",
+      "start": 0,
+      "duration": 62,
+      "volume": -6,
+      "fadeOut": 0.35
+    }
+  ]
+}
